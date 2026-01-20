@@ -1,8 +1,6 @@
 import {
   collection,
   getDocs,
-  getDoc,
-  doc,
   query,
   where,
   orderBy,
@@ -10,24 +8,13 @@ import {
 import { db } from "./firebase";
 
 /* ==============================
-   STUDENT PROFILE
+   TEACHER ASSIGNMENTS
 ================================ */
 
-export const getStudentProfile = async (uid) => {
-  const userSnap = await getDoc(doc(db, "users", uid));
-  if (!userSnap.exists()) return null;
-  return userSnap.data();
-};
-
-/* ==============================
-   STUDENT ATTENDANCE (ALL)
-================================ */
-
-export const getStudentAttendance = async (studentId) => {
+export const getTeacherAssignments = async (teacherId) => {
   const q = query(
-    collection(db, "attendance"),
-    where("studentId", "==", studentId),
-    orderBy("date", "desc")
+    collection(db, "teacherAssignments"),
+    where("teacherId", "==", teacherId)
   );
 
   const snap = await getDocs(q);
@@ -35,69 +22,54 @@ export const getStudentAttendance = async (studentId) => {
 };
 
 /* ==============================
-   SUBJECT-WISE REPORT
+   STUDENTS BY CLASS
 ================================ */
 
-export const getStudentAttendanceBySubject = async (studentId, subjectId) => {
+export const getStudentsByClass = async (classId) => {
   const q = query(
-    collection(db, "attendance"),
-    where("studentId", "==", studentId),
-    where("subjectId", "==", subjectId)
+    collection(db, "students"),
+    where("classId", "==", classId),
+    where("active", "==", true)
   );
 
   const snap = await getDocs(q);
-  return snap.docs.map((d) => d.data());
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 };
 
 /* ==============================
-   ATTENDANCE SUMMARY
+   SEARCH STUDENTS
 ================================ */
 
-export const getStudentAttendanceSummary = async (studentId) => {
-  const snap = await getDocs(
-    query(
-      collection(db, "attendance"),
-      where("studentId", "==", studentId)
-    )
-  );
+export const searchStudents = async (searchText) => {
+  const snap = await getDocs(collection(db, "students"));
 
-  let total = 0;
-  let present = 0;
-  let absent = 0;
-  let late = 0;
+  const text = searchText.toLowerCase();
 
-  snap.forEach((doc) => {
-    total++;
-    const status = doc.data().status;
-    if (status === "present") present++;
-    else if (status === "absent") absent++;
-    else if (status === "late") late++;
-  });
-
-  const percentage = total
-    ? Math.round((present / total) * 100)
-    : 0;
-
-  return {
-    total,
-    present,
-    absent,
-    late,
-    percentage,
-  };
+  return snap.docs
+    .map((d) => ({ id: d.id, ...d.data() }))
+    .filter(
+      (s) =>
+        s.name?.toLowerCase().includes(text) ||
+        s.rollNo?.toLowerCase().includes(text)
+    );
 };
 
 /* ==============================
-   STUDENT NOTIFICATIONS
+   TEACHER ATTENDANCE (RECENT)
 ================================ */
 
-export const getStudentNotifications = async (studentId) => {
+export const getTeacherAttendance = async (
+  teacherId,
+  limitCount = 5
+) => {
   const q = query(
-    collection(db, "notifications"),
-    where("userId", "in", [studentId, "all"]),
+    collection(db, "attendance"),
+    where("teacherId", "==", teacherId),
     orderBy("createdAt", "desc")
   );
 
   const snap = await getDocs(q);
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  return snap.docs
+    .slice(0, limitCount)
+    .map((d) => ({ id: d.id, ...d.data() }));
 };

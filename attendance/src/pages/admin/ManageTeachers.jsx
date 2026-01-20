@@ -7,8 +7,8 @@ import {
   doc,
 } from "firebase/firestore";
 import { db } from "../../services/firebase";
-import Loader from "../../components/common/Loader";
-import ConfirmDialog from "../../components/common/ConfirmDialog";
+import Loader from "../../components/Loader";
+import ConfirmDialog from "../../components/ConfirmDialog";
 import TeacherTable from "../../components/tables/TeacherTable";
 
 export default function ManageTeachers() {

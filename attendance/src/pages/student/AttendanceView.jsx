@@ -1,9 +1,9 @@
 import { useContext, useEffect, useState } from "react";
-import { collection, getDocs, query, where, orderBy } from "firebase/firestore";
 import { CheckCircle, XCircle, Clock } from "lucide-react";
-import { db } from "../../services/firebase";
+
 import { AuthContext } from "../../context/AuthContext";
-import Loader from "../../components/common/Loader";
+import Loader from "../../components/Loader";
+import { getStudentAttendance } from "../../services/studentService";
 
 export default function AttendanceView() {
   const { user } = useContext(AuthContext);
@@ -12,27 +12,13 @@ export default function AttendanceView() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetchAttendance();
+    loadAttendance();
   }, []);
 
-  const fetchAttendance = async () => {
+  const loadAttendance = async () => {
     setLoading(true);
-
-    const q = query(
-      collection(db, "attendance"),
-      where("studentId", "==", user.uid),
-      orderBy("date", "desc")
-    );
-
-    const snap = await getDocs(q);
-
-    setAttendance(
-      snap.docs.map((doc) => ({
-        id: doc.id,
-        ...doc.data(),
-      }))
-    );
-
+    const data = await getStudentAttendance(user.uid);
+    setAttendance(data);
     setLoading(false);
   };
 
@@ -67,35 +53,21 @@ export default function AttendanceView() {
                 </td>
               </tr>
             ) : (
-              attendance.map((item) => (
+              attendance.map((a) => (
                 <tr
-                  key={item.id}
+                  key={a.id}
                   className="border-t hover:bg-gray-50"
                 >
                   <td className="px-4 py-3">
-                    {item.date}
+                    {a.date}
                   </td>
 
                   <td className="px-4 py-3">
-                    {item.subjectName || "—"}
+                    {a.subjectName || "-"}
                   </td>
 
                   <td className="px-4 py-3 text-center">
-                    <span
-                      className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium
-                        ${
-                          item.status === "present"
-                            ? "bg-emerald-100 text-emerald-700"
-                            : item.status === "absent"
-                            ? "bg-red-100 text-red-700"
-                            : "bg-yellow-100 text-yellow-700"
-                        }`}
-                    >
-                      {item.status === "present" && <CheckCircle size={14} />}
-                      {item.status === "absent" && <XCircle size={14} />}
-                      {item.status === "late" && <Clock size={14} />}
-                      {item.status.toUpperCase()}
-                    </span>
+                    <StatusBadge status={a.status} />
                   </td>
                 </tr>
               ))
@@ -104,5 +76,34 @@ export default function AttendanceView() {
         </table>
       </div>
     </div>
+  );
+}
+
+/* ---------------- STATUS BADGE ---------------- */
+
+function StatusBadge({ status }) {
+  if (status === "present") {
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-700">
+        <CheckCircle size={14} />
+        PRESENT
+      </span>
+    );
+  }
+
+  if (status === "absent") {
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-red-100 text-red-700">
+        <XCircle size={14} />
+        ABSENT
+      </span>
+    );
+  }
+
+  return (
+    <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-yellow-100 text-yellow-700">
+      <Clock size={14} />
+      LATE
+    </span>
   );
 }

@@ -5,8 +5,8 @@ import {
   addStudent,
   deleteStudent,
 } from "../../services/adminService";
-import Loader from "../../components/common/Loader";
-import ConfirmDialog from "../../components/common/ConfirmDialog";
+import Loader from "../../components/Loader";
+import ConfirmDialog from "../../components/ConfirmDialog";
 
 export default function ManageStudents() {
   const [students, setStudents] = useState([]);

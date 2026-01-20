@@ -7,7 +7,7 @@ import {
 } from "firebase/firestore";
 import { FileDown, Search } from "lucide-react";
 import { db } from "../../services/firebase";
-import Loader from "../../components/common/Loader";
+import Loader from "../../components/Loader";
 import AttendanceTable from "../../components/tables/AttendanceTable";
 
 export default function Reports() {

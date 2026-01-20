@@ -10,8 +10,8 @@ import {
 } from "firebase/firestore";
 import { Plus, Trash2, CheckCircle } from "lucide-react";
 import { db } from "../../services/firebase";
-import ConfirmDialog from "../../components/common/ConfirmDialog";
-import Loader from "../../components/common/Loader";
+import ConfirmDialog from "../../components/ConfirmDialog";
+import Loader from "../../components/Loader";
 
 export default function AcademicYear() {
   const [academicYears, setAcademicYears] = useState([]);

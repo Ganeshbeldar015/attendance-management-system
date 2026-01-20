@@ -2,8 +2,8 @@ import React, { useContext } from "react";
 import { useNavigate } from "react-router-dom";
 import { signOut } from "firebase/auth";
 import { Menu, LogOut, UserCircle } from "lucide-react";
-import { AuthContext } from "../../context/AuthContext";
-import { auth } from "../../services/firebase";
+import { AuthContext } from "../context/AuthContext";
+import { auth } from "../services/firebase";
 
 export default function Navbar({ onMenuClick }) {
   const { user, role } = useContext(AuthContext);

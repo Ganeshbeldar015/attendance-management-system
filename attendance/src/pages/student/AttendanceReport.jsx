@@ -1,59 +1,57 @@
 import { useContext, useEffect, useState } from "react";
-import { collection, getDocs, query, where } from "firebase/firestore";
 import { FileDown } from "lucide-react";
-import { db } from "../../services/firebase";
+
 import { AuthContext } from "../../context/AuthContext";
-import Loader from "../../components/common/Loader";
+import Loader from "../../components/Loader";
+
+import {
+  getStudentAttendance,
+  getStudentAttendanceBySubject,
+} from "../../services/studentService";
 
 export default function AttendanceReport() {
   const { user } = useContext(AuthContext);
 
+  const [loading, setLoading] = useState(true);
   const [attendance, setAttendance] = useState([]);
   const [subjects, setSubjects] = useState([]);
-  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetchAttendance();
+    loadReport();
   }, []);
 
-  const fetchAttendance = async () => {
+  const loadReport = async () => {
     setLoading(true);
 
-    // fetch subjects
-    const subjectSnap = await getDocs(collection(db, "subjects"));
-    const subjectList = subjectSnap.docs.map(d => ({
-      id: d.id,
-      ...d.data(),
-    }));
-    setSubjects(subjectList);
+    const data = await getStudentAttendance(user.uid);
+    setAttendance(data);
 
-    // fetch student attendance
-    const q = query(
-      collection(db, "attendance"),
-      where("studentId", "==", user.uid)
-    );
+    // extract unique subjects
+    const uniqueSubjects = [
+      ...new Map(
+        data.map((a) => [
+          a.subjectId,
+          { subjectId: a.subjectId, subjectName: a.subjectName },
+        ])
+      ).values(),
+    ];
 
-    const attSnap = await getDocs(q);
-    setAttendance(attSnap.docs.map(d => d.data()));
-
+    setSubjects(uniqueSubjects);
     setLoading(false);
   };
 
-  // calculate percentage
-  const getPercentage = (subjectId) => {
-    const subjectAttendance = attendance.filter(
+  const calculatePercentage = (subjectId) => {
+    const records = attendance.filter(
       (a) => a.subjectId === subjectId
     );
 
-    if (subjectAttendance.length === 0) return 0;
+    if (!records.length) return 0;
 
-    const presentCount = subjectAttendance.filter(
+    const present = records.filter(
       (a) => a.status === "present"
     ).length;
 
-    return Math.round(
-      (presentCount / subjectAttendance.length) * 100
-    );
+    return Math.round((present / records.length) * 100);
   };
 
   if (loading) {
@@ -61,52 +59,53 @@ export default function AttendanceReport() {
   }
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6">
+    <div className="max-w-6xl mx-auto space-y-6">
       <h1 className="text-xl font-semibold text-gray-800">
         Attendance Report
       </h1>
 
-      {/* Table */}
+      {/* REPORT TABLE */}
       <div className="bg-white rounded-xl shadow overflow-x-auto">
         <table className="min-w-full text-sm">
           <thead className="bg-gray-100 text-gray-700">
             <tr>
               <th className="px-4 py-3 text-left">Subject</th>
-              <th className="px-4 py-3 text-left">Total Classes</th>
-              <th className="px-4 py-3 text-left">Present</th>
-              <th className="px-4 py-3 text-left">Percentage</th>
+              <th className="px-4 py-3 text-center">Total</th>
+              <th className="px-4 py-3 text-center">Present</th>
+              <th className="px-4 py-3 text-center">Percentage</th>
               <th className="px-4 py-3 text-center">Status</th>
             </tr>
           </thead>
+
           <tbody>
             {subjects.length === 0 ? (
               <tr>
                 <td colSpan="5" className="px-4 py-6 text-center text-gray-500">
-                  No subjects found
+                  No attendance data available
                 </td>
               </tr>
             ) : (
-              subjects.map((sub) => {
-                const subjectAttendance = attendance.filter(
-                  (a) => a.subjectId === sub.id
+              subjects.map((s) => {
+                const records = attendance.filter(
+                  (a) => a.subjectId === s.subjectId
                 );
-                const presentCount = subjectAttendance.filter(
+                const present = records.filter(
                   (a) => a.status === "present"
                 ).length;
-                const percentage = getPercentage(sub.id);
+                const percentage = calculatePercentage(s.subjectId);
 
                 return (
-                  <tr key={sub.id} className="border-t hover:bg-gray-50">
+                  <tr key={s.subjectId} className="border-t hover:bg-gray-50">
                     <td className="px-4 py-3 font-medium">
-                      {sub.name}
+                      {s.subjectName || "-"}
                     </td>
-                    <td className="px-4 py-3">
-                      {subjectAttendance.length}
+                    <td className="px-4 py-3 text-center">
+                      {records.length}
                     </td>
-                    <td className="px-4 py-3">
-                      {presentCount}
+                    <td className="px-4 py-3 text-center">
+                      {present}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3 text-center">
                       {percentage}%
                     </td>
                     <td className="px-4 py-3 text-center">
@@ -118,7 +117,7 @@ export default function AttendanceReport() {
                               : "bg-red-100 text-red-700"
                           }`}
                       >
-                        {percentage >= 75 ? "Good" : "Low"}
+                        {percentage >= 75 ? "GOOD" : "LOW"}
                       </span>
                     </td>
                   </tr>
@@ -129,14 +128,20 @@ export default function AttendanceReport() {
         </table>
       </div>
 
-      {/* Export Buttons (future ready) */}
+      {/* EXPORT (READY) */}
       <div className="flex gap-3">
-        <button className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">
+        <button
+          onClick={() => alert("PDF export coming soon")}
+          className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700"
+        >
           <FileDown size={18} />
           Download PDF
         </button>
 
-        <button className="flex items-center gap-2 bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700">
+        <button
+          onClick={() => alert("Excel export coming soon")}
+          className="flex items-center gap-2 bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700"
+        >
           <FileDown size={18} />
           Download Excel
         </button>

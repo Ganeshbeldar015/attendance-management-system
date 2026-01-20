@@ -1,5 +1,5 @@
 import { Routes, Route, Navigate } from "react-router-dom";
-import ProtectedRoute from "../components/common/ProtectedRoute";
+import ProtectedRoute from "../components/ProtectedRoute";
 
 // Admin Pages
 import AdminDashboard from "../pages/admin/AdminDashboard";

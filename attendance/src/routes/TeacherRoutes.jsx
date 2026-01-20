@@ -1,11 +1,11 @@
 import { Routes, Route, Navigate } from "react-router-dom";
-import ProtectedRoute from "../components/common/ProtectedRoute";
+import ProtectedRoute from "../components/ProtectedRoute";
 
 /* Teacher Pages */
 import TeacherDashboard from "../pages/teacher/TeacherDashboard";
 import MarkAttendance from "../pages/teacher/MarkAttendance";
 import EditAttendance from "../pages/teacher/EditAttendance";
-import ClassReport from "../pages/teacher/ClassReport";
+import ClassReport from "../pages/teacher/ClassReports";
 import SearchStudent from "../pages/teacher/SearchStudent";
 
 export default function TeacherRoutes() {

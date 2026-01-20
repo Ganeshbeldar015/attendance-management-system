@@ -10,7 +10,7 @@ import {
   Bell,
   LogOut,
 } from "lucide-react";
-import { AuthContext } from "../../context/AuthContext";
+import { AuthContext } from "../context/AuthContext";
 
 export default function Sidebar({ isOpen }) {
   const { role } = useContext(AuthContext);

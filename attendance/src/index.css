@@ -5,6 +5,7 @@
 @tailwind components;
 @tailwind utilities;
 
+
 /* Global styles */
 body {
   font-family: "Inter", system-ui, sans-serif;

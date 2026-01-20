@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState } from "react";
-import { collection, getDocs, query, where, orderBy, limit } from "firebase/firestore";
+import { Link } from "react-router-dom";
 import {
   CalendarCheck,
   Edit,
@@ -7,47 +7,34 @@ import {
   Search,
   Users,
 } from "lucide-react";
-import { Link } from "react-router-dom";
-import { db } from "../../services/firebase";
+
 import { AuthContext } from "../../context/AuthContext";
-import Loader from "../../components/common/Loader";
+import Loader from "../../components/Loader";
+
+import {
+  getTeacherAttendance,
+  getTeacherAssignments,
+} from "../../services/teacherService";
 
 export default function TeacherDashboard() {
   const { user } = useContext(AuthContext);
 
   const [loading, setLoading] = useState(true);
-  const [todayCount, setTodayCount] = useState(0);
   const [recentAttendance, setRecentAttendance] = useState([]);
-
-  const today = new Date().toISOString().split("T")[0];
+  const [assignments, setAssignments] = useState([]);
 
   useEffect(() => {
-    fetchDashboardData();
+    loadDashboard();
   }, []);
 
-  const fetchDashboardData = async () => {
+  const loadDashboard = async () => {
     setLoading(true);
 
-    // Today's attendance count
-    const todayQuery = query(
-      collection(db, "attendance"),
-      where("teacherId", "==", user.uid),
-      where("date", "==", today)
-    );
-    const todaySnap = await getDocs(todayQuery);
-    setTodayCount(todaySnap.size);
+    const attendance = await getTeacherAttendance(user.uid, 5);
+    const assignmentData = await getTeacherAssignments(user.uid);
 
-    // Recent attendance (last 5 records)
-    const recentQuery = query(
-      collection(db, "attendance"),
-      where("teacherId", "==", user.uid),
-      orderBy("createdAt", "desc"),
-      limit(5)
-    );
-    const recentSnap = await getDocs(recentQuery);
-    setRecentAttendance(
-      recentSnap.docs.map(d => ({ id: d.id, ...d.data() }))
-    );
+    setRecentAttendance(attendance);
+    setAssignments(assignmentData);
 
     setLoading(false);
   };
@@ -62,23 +49,21 @@ export default function TeacherDashboard() {
         Teacher Dashboard
       </h1>
 
-      {/* Stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* STATS */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <StatCard
-          icon={<CalendarCheck />}
-          title="Today's Records"
-          value={todayCount}
-          color="emerald"
+          title="Assigned Subjects"
+          value={assignments.length}
+          icon={<Users />}
         />
         <StatCard
-          icon={<Users />}
-          title="Total Classes Taken"
-          value="—"
-          color="blue"
+          title="Recent Attendance Records"
+          value={recentAttendance.length}
+          icon={<CalendarCheck />}
         />
       </div>
 
-      {/* Quick Actions */}
+      {/* QUICK ACTIONS */}
       <div className="bg-white rounded-xl shadow p-4">
         <h2 className="text-sm font-semibold text-gray-700 mb-3">
           Quick Actions
@@ -107,7 +92,38 @@ export default function TeacherDashboard() {
         </div>
       </div>
 
-      {/* Recent Attendance */}
+      {/* ASSIGNMENTS */}
+      <div className="bg-white rounded-xl shadow overflow-x-auto">
+        <h2 className="text-sm font-semibold text-gray-700 p-4">
+          My Assignments
+        </h2>
+        <table className="min-w-full text-sm">
+          <thead className="bg-gray-100 text-gray-700">
+            <tr>
+              <th className="px-4 py-3 text-left">Class</th>
+              <th className="px-4 py-3 text-left">Subject</th>
+            </tr>
+          </thead>
+          <tbody>
+            {assignments.length === 0 ? (
+              <tr>
+                <td colSpan="2" className="px-4 py-6 text-center text-gray-500">
+                  No assignments found
+                </td>
+              </tr>
+            ) : (
+              assignments.map((a) => (
+                <tr key={a.id} className="border-t hover:bg-gray-50">
+                  <td className="px-4 py-3">{a.className}</td>
+                  <td className="px-4 py-3">{a.subjectName}</td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* RECENT ATTENDANCE */}
       <div className="bg-white rounded-xl shadow overflow-x-auto">
         <h2 className="text-sm font-semibold text-gray-700 p-4">
           Recent Attendance
@@ -116,8 +132,8 @@ export default function TeacherDashboard() {
           <thead className="bg-gray-100 text-gray-700">
             <tr>
               <th className="px-4 py-3 text-left">Date</th>
+              <th className="px-4 py-3 text-left">Class</th>
               <th className="px-4 py-3 text-left">Subject</th>
-              <th className="px-4 py-3 text-left">Student</th>
               <th className="px-4 py-3 text-center">Status</th>
             </tr>
           </thead>
@@ -132,8 +148,8 @@ export default function TeacherDashboard() {
               recentAttendance.map((a) => (
                 <tr key={a.id} className="border-t hover:bg-gray-50">
                   <td className="px-4 py-3">{a.date}</td>
+                  <td className="px-4 py-3">{a.className || "-"}</td>
                   <td className="px-4 py-3">{a.subjectName || "-"}</td>
-                  <td className="px-4 py-3">{a.studentName}</td>
                   <td className="px-4 py-3 text-center">
                     <span
                       className={`px-2 py-1 rounded-full text-xs font-medium
@@ -158,17 +174,12 @@ export default function TeacherDashboard() {
   );
 }
 
-/* ---------------- Components ---------------- */
+/* ---------------- SMALL COMPONENTS ---------------- */
 
-function StatCard({ icon, title, value, color }) {
-  const colors = {
-    emerald: "bg-emerald-100 text-emerald-700",
-    blue: "bg-blue-100 text-blue-700",
-  };
-
+function StatCard({ title, value, icon }) {
   return (
     <div className="bg-white rounded-xl shadow p-4 flex items-center gap-4">
-      <div className={`p-3 rounded-full ${colors[color]}`}>
+      <div className="p-3 rounded-full bg-emerald-100 text-emerald-700">
         {icon}
       </div>
       <div>

@@ -1,38 +1,24 @@
 import { useContext, useEffect, useState } from "react";
-import { collection, getDocs, query, where, orderBy } from "firebase/firestore";
-import { Bell, AlertTriangle, CheckCircle } from "lucide-react";
-import { db } from "../../services/firebase";
+import { Bell, AlertTriangle, CheckCircle, Info } from "lucide-react";
+
 import { AuthContext } from "../../context/AuthContext";
-import Loader from "../../components/common/Loader";
+import Loader from "../../components/Loader";
+import { getStudentNotifications } from "../../services/studentService";
 
 export default function Notifications() {
   const { user } = useContext(AuthContext);
 
-  const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [notifications, setNotifications] = useState([]);
 
   useEffect(() => {
-    fetchNotifications();
+    loadNotifications();
   }, []);
 
-  const fetchNotifications = async () => {
+  const loadNotifications = async () => {
     setLoading(true);
-
-    const q = query(
-      collection(db, "notifications"),
-      where("userId", "in", [user.uid, "all"]), // personal + broadcast
-      orderBy("createdAt", "desc")
-    );
-
-    const snap = await getDocs(q);
-
-    setNotifications(
-      snap.docs.map((doc) => ({
-        id: doc.id,
-        ...doc.data(),
-      }))
-    );
-
+    const data = await getStudentNotifications(user.uid);
+    setNotifications(data);
     setLoading(false);
   };
 
@@ -54,41 +40,44 @@ export default function Notifications() {
       ) : (
         <div className="space-y-4">
           {notifications.map((n) => (
-            <div
-              key={n.id}
-              className="bg-white rounded-xl shadow p-4 flex gap-4"
-            >
-              {/* Icon */}
-              <div>
-                {n.type === "warning" && (
-                  <AlertTriangle className="text-red-500" />
-                )}
-                {n.type === "info" && (
-                  <Bell className="text-blue-500" />
-                )}
-                {n.type === "success" && (
-                  <CheckCircle className="text-emerald-500" />
-                )}
-              </div>
-
-              {/* Content */}
-              <div className="flex-1">
-                <p className="text-sm font-medium text-gray-800">
-                  {n.title}
-                </p>
-                <p className="text-sm text-gray-600 mt-1">
-                  {n.message}
-                </p>
-                <p className="text-xs text-gray-400 mt-1">
-                  {n.createdAt?.toDate
-                    ? n.createdAt.toDate().toLocaleString()
-                    : ""}
-                </p>
-              </div>
-            </div>
+            <NotificationCard key={n.id} notification={n} />
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+/* ---------------- NOTIFICATION CARD ---------------- */
+
+function NotificationCard({ notification }) {
+  const { title, message, type, createdAt } = notification;
+
+  const icons = {
+    warning: <AlertTriangle className="text-red-500" />,
+    success: <CheckCircle className="text-emerald-500" />,
+    info: <Info className="text-blue-500" />,
+  };
+
+  return (
+    <div className="bg-white rounded-xl shadow p-4 flex gap-4">
+      <div className="mt-1">
+        {icons[type] || icons.info}
+      </div>
+
+      <div className="flex-1">
+        <p className="text-sm font-medium text-gray-800">
+          {title}
+        </p>
+        <p className="text-sm text-gray-600 mt-1">
+          {message}
+        </p>
+        <p className="text-xs text-gray-400 mt-1">
+          {createdAt?.toDate
+            ? createdAt.toDate().toLocaleString()
+            : ""}
+        </p>
+      </div>
     </div>
   );
 }

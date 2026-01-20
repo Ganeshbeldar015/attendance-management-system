@@ -8,8 +8,8 @@ import {
 } from "firebase/firestore";
 import { UserPlus, Trash2 } from "lucide-react";
 import { db } from "../../services/firebase";
-import Loader from "../../components/common/Loader";
-import ConfirmDialog from "../../components/common/ConfirmDialog";
+import Loader from "../../components/Loader";
+import ConfirmDialog from "../../components/ConfirmDialog";
 
 export default function AssignTeacher() {
   const [teachers, setTeachers] = useState([]);

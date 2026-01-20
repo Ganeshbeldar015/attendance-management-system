@@ -1,75 +1,53 @@
-import { useContext, useEffect, useMemo, useState } from "react";
-import { collection, getDocs, query, where, orderBy, limit } from "firebase/firestore";
+import { useContext, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   CalendarCheck,
   AlertTriangle,
   FileText,
   Bell,
+  User,
 } from "lucide-react";
-import { db } from "../../services/firebase";
+
 import { AuthContext } from "../../context/AuthContext";
-import Loader from "../../components/common/Loader";
+import Loader from "../../components/Loader";
 import AttendanceChart from "../../components/charts/AttendanceChart";
-import { Link } from "react-router-dom";
+
+import {
+  getStudentAttendanceSummary,
+  getStudentAttendance,
+} from "../../services/studentService";
 
 export default function StudentDashboard() {
   const { user } = useContext(AuthContext);
 
   const [loading, setLoading] = useState(true);
-  const [attendance, setAttendance] = useState([]);
+  const [summary, setSummary] = useState(null);
   const [recent, setRecent] = useState([]);
 
   useEffect(() => {
-    fetchData();
+    loadDashboard();
   }, []);
 
-  const fetchData = async () => {
+  const loadDashboard = async () => {
     setLoading(true);
 
-    // All attendance for student
-    const qAll = query(
-      collection(db, "attendance"),
-      where("studentId", "==", user.uid)
-    );
-    const allSnap = await getDocs(qAll);
-    const all = allSnap.docs.map(d => ({ id: d.id, ...d.data() }));
-    setAttendance(all);
+    const summaryData = await getStudentAttendanceSummary(user.uid);
+    const attendanceData = await getStudentAttendance(user.uid);
 
-    // Recent attendance (last 5)
-    const qRecent = query(
-      collection(db, "attendance"),
-      where("studentId", "==", user.uid),
-      orderBy("date", "desc"),
-      limit(5)
-    );
-    const recentSnap = await getDocs(qRecent);
-    setRecent(recentSnap.docs.map(d => ({ id: d.id, ...d.data() })));
-
+    setSummary(summaryData);
+    setRecent(attendanceData.slice(0, 5)); // recent 5
     setLoading(false);
   };
-
-  const stats = useMemo(() => {
-    const total = attendance.length;
-    const present = attendance.filter(a => a.status === "present").length;
-    const absent = attendance.filter(a => a.status === "absent").length;
-    const late = attendance.filter(a => a.status === "late").length;
-    const percentage = total ? Math.round((present / total) * 100) : 0;
-
-    return { total, present, absent, late, percentage };
-  }, [attendance]);
-
-  const chartData = useMemo(
-    () => ([
-      { name: "Present", value: stats.present, key: "present" },
-      { name: "Absent", value: stats.absent, key: "absent" },
-      { name: "Late", value: stats.late, key: "late" },
-    ]),
-    [stats]
-  );
 
   if (loading) {
     return <Loader text="Loading student dashboard..." />;
   }
+
+  const chartData = [
+    { name: "Present", value: summary.present },
+    { name: "Absent", value: summary.absent },
+    { name: "Late", value: summary.late },
+  ];
 
   return (
     <div className="space-y-6">
@@ -77,45 +55,25 @@ export default function StudentDashboard() {
         Student Dashboard
       </h1>
 
-      {/* Alerts */}
-      {stats.percentage < 75 && (
+      {/* LOW ATTENDANCE ALERT */}
+      {summary.percentage < 75 && (
         <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl p-4 flex items-center gap-3">
           <AlertTriangle />
           <p className="text-sm">
-            Your overall attendance is <b>{stats.percentage}%</b>. Minimum required is 75%.
+            Your attendance is <b>{summary.percentage}%</b>. Minimum required is 75%.
           </p>
         </div>
       )}
 
-      {/* Stat Cards */}
+      {/* STATS */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard
-          icon={<CalendarCheck />}
-          title="Total Classes"
-          value={stats.total}
-          color="blue"
-        />
-        <StatCard
-          icon={<CalendarCheck />}
-          title="Present"
-          value={stats.present}
-          color="emerald"
-        />
-        <StatCard
-          icon={<CalendarCheck />}
-          title="Absent"
-          value={stats.absent}
-          color="red"
-        />
-        <StatCard
-          icon={<CalendarCheck />}
-          title="Late"
-          value={stats.late}
-          color="yellow"
-        />
+        <StatCard title="Total Classes" value={summary.total} />
+        <StatCard title="Present" value={summary.present} color="emerald" />
+        <StatCard title="Absent" value={summary.absent} color="red" />
+        <StatCard title="Late" value={summary.late} color="yellow" />
       </div>
 
-      {/* Chart + Quick Links */}
+      {/* CHART + QUICK LINKS */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <AttendanceChart data={chartData} />
 
@@ -124,31 +82,15 @@ export default function StudentDashboard() {
             Quick Actions
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <QuickLink
-              to="/student/attendance"
-              icon={<CalendarCheck />}
-              label="View Attendance"
-            />
-            <QuickLink
-              to="/student/report"
-              icon={<FileText />}
-              label="Attendance Report"
-            />
-            <QuickLink
-              to="/student/notifications"
-              icon={<Bell />}
-              label="Notifications"
-            />
-            <QuickLink
-              to="/student/profile"
-              icon={<FileText />}
-              label="My Profile"
-            />
+            <QuickLink to="/student/attendance" icon={<CalendarCheck />} label="View Attendance" />
+            <QuickLink to="/student/report" icon={<FileText />} label="Attendance Report" />
+            <QuickLink to="/student/notifications" icon={<Bell />} label="Notifications" />
+            <QuickLink to="/student/profile" icon={<User />} label="My Profile" />
           </div>
         </div>
       </div>
 
-      {/* Recent Attendance */}
+      {/* RECENT ATTENDANCE */}
       <div className="bg-white rounded-xl shadow overflow-x-auto">
         <h2 className="text-sm font-semibold text-gray-700 p-4">
           Recent Attendance
@@ -197,25 +139,22 @@ export default function StudentDashboard() {
   );
 }
 
-/* ----------------- Small Components ----------------- */
+/* ---------------- SMALL COMPONENTS ---------------- */
 
-function StatCard({ icon, title, value, color }) {
+function StatCard({ title, value, color = "blue" }) {
   const colors = {
-    emerald: "bg-emerald-100 text-emerald-700",
-    blue: "bg-blue-100 text-blue-700",
-    red: "bg-red-100 text-red-700",
-    yellow: "bg-yellow-100 text-yellow-700",
+    blue: "text-blue-600",
+    emerald: "text-emerald-600",
+    red: "text-red-600",
+    yellow: "text-yellow-600",
   };
 
   return (
-    <div className="bg-white rounded-xl shadow p-4 flex items-center gap-4">
-      <div className={`p-3 rounded-full ${colors[color]}`}>
-        {icon}
-      </div>
-      <div>
-        <p className="text-sm text-gray-500">{title}</p>
-        <p className="text-xl font-semibold text-gray-800">{value}</p>
-      </div>
+    <div className="bg-white rounded-xl shadow p-4">
+      <p className="text-sm text-gray-500">{title}</p>
+      <p className={`text-2xl font-semibold ${colors[color]}`}>
+        {value}
+      </p>
     </div>
   );
 }

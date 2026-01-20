@@ -3,7 +3,7 @@ import { doc, getDoc } from "firebase/firestore";
 import { User, Mail, GraduationCap, Shield } from "lucide-react";
 import { db } from "../../services/firebase";
 import { AuthContext } from "../../context/AuthContext";
-import Loader from "../../components/common/Loader";
+import Loader from "../../components/Loader";
 
 export default function Profile() {
   const { user } = useContext(AuthContext);

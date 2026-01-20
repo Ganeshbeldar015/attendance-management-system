@@ -1,73 +1,44 @@
 import { useState } from "react";
-import { createUserWithEmailAndPassword, updateProfile } from "firebase/auth";
-import { doc, setDoc, serverTimestamp } from "firebase/firestore";
-import { Link, useNavigate } from "react-router-dom";
-import { User, Mail, Lock } from "lucide-react";
-import { auth, db } from "../../services/firebase";
+import { useNavigate, Link } from "react-router-dom";
+import { User, Mail, Lock, UserPlus } from "lucide-react";
+
+import { registerUser } from "../../services/authService";
+import Loader from "../../components/Loader";
 
 export default function Register() {
   const navigate = useNavigate();
 
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [role, setRole] = useState("student"); // student | teacher
+  const [form, setForm] = useState({
+    name: "",
+    email: "",
+    password: "",
+    role: "student",
+  });
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
 
-  const handleRegister = async (e) => {
+  /* ---------------- HANDLE REGISTER ---------------- */
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
-
-    if (!name || !email || !password) {
-      setError("All fields are required");
-      return;
-    }
+    setSuccess("");
+    setLoading(true);
 
     try {
-      setLoading(true);
+      await registerUser(form);
 
-      // Create auth user
-      const res = await createUserWithEmailAndPassword(
-        auth,
-        email,
-        password
-      );
-
-      // Set display name
-      await updateProfile(res.user, { displayName: name });
-
-      // Save user in Firestore
-      await setDoc(doc(db, "users", res.user.uid), {
-        name,
-        email,
-        role,                    // student | teacher
-        active: role === "student", // teacher requires admin approval
-        approved: role === "student",
-        createdAt: serverTimestamp(),
-      });
-
-      // Optional role-specific collections
-      if (role === "teacher") {
-        await setDoc(doc(db, "teachers", res.user.uid), {
-          name,
-          email,
-          approved: false,
-          active: false,
-          createdAt: serverTimestamp(),
-        });
+      if (form.role === "teacher") {
+        setSuccess(
+          "Registration successful! Your account is pending admin approval."
+        );
+      } else {
+        setSuccess("Registration successful! You can now login.");
       }
 
-      if (role === "student") {
-        await setDoc(doc(db, "students", res.user.uid), {
-          name,
-          email,
-          active: true,
-          createdAt: serverTimestamp(),
-        });
-      }
-
-      navigate("/login");
+      setTimeout(() => navigate("/login"), 2000);
     } catch (err) {
       setError(err.message || "Registration failed");
     } finally {
@@ -75,29 +46,55 @@ export default function Register() {
     }
   };
 
+  if (loading) {
+    return <Loader text="Creating account..." />;
+  }
+
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-100 px-4">
-      <div className="w-full max-w-md bg-white rounded-xl shadow p-6">
-        <h1 className="text-xl font-semibold text-gray-800 text-center">
-          Register
-        </h1>
+    <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
+      <div className="w-full max-w-md bg-white rounded-xl shadow p-6 space-y-6">
 
-        <p className="text-sm text-gray-500 text-center mt-1">
-          Create your account
-        </p>
+        {/* Header */}
+        <div className="text-center space-y-1">
+          <h1 className="text-xl font-semibold text-gray-800">
+            Register
+          </h1>
+          <p className="text-sm text-gray-500">
+            Attendance Management System
+          </p>
+        </div>
 
-        <form onSubmit={handleRegister} className="mt-6 space-y-4">
+        {/* Error */}
+        {error && (
+          <div className="bg-red-50 border border-red-200 text-red-700 text-sm p-3 rounded-lg">
+            {error}
+          </div>
+        )}
+
+        {/* Success */}
+        {success && (
+          <div className="bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm p-3 rounded-lg">
+            {success}
+          </div>
+        )}
+
+        {/* Form */}
+        <form onSubmit={handleSubmit} className="space-y-4">
+
           {/* Name */}
           <div>
             <label className="text-sm text-gray-600">Full Name</label>
-            <div className="relative mt-1">
-              <User size={18} className="absolute left-3 top-2.5 text-gray-400" />
+            <div className="relative">
+              <User className="absolute left-3 top-2.5 text-gray-400" size={18} />
               <input
                 type="text"
-                placeholder="Your name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="w-full pl-10 pr-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                required
+                value={form.name}
+                onChange={(e) =>
+                  setForm({ ...form, name: e.target.value })
+                }
+                placeholder="Your full name"
+                className="w-full border rounded-lg px-10 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
             </div>
           </div>
@@ -105,14 +102,17 @@ export default function Register() {
           {/* Email */}
           <div>
             <label className="text-sm text-gray-600">Email</label>
-            <div className="relative mt-1">
-              <Mail size={18} className="absolute left-3 top-2.5 text-gray-400" />
+            <div className="relative">
+              <Mail className="absolute left-3 top-2.5 text-gray-400" size={18} />
               <input
                 type="email"
-                placeholder="example@email.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full pl-10 pr-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                required
+                value={form.email}
+                onChange={(e) =>
+                  setForm({ ...form, email: e.target.value })
+                }
+                placeholder="example@gmail.com"
+                className="w-full border rounded-lg px-10 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
             </div>
           </div>
@@ -120,14 +120,18 @@ export default function Register() {
           {/* Password */}
           <div>
             <label className="text-sm text-gray-600">Password</label>
-            <div className="relative mt-1">
-              <Lock size={18} className="absolute left-3 top-2.5 text-gray-400" />
+            <div className="relative">
+              <Lock className="absolute left-3 top-2.5 text-gray-400" size={18} />
               <input
                 type="password"
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full pl-10 pr-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                required
+                minLength={6}
+                value={form.password}
+                onChange={(e) =>
+                  setForm({ ...form, password: e.target.value })
+                }
+                placeholder="Minimum 6 characters"
+                className="w-full border rounded-lg px-10 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
             </div>
           </div>
@@ -136,32 +140,37 @@ export default function Register() {
           <div>
             <label className="text-sm text-gray-600">Register As</label>
             <select
-              value={role}
-              onChange={(e) => setRole(e.target.value)}
-              className="w-full mt-1 border rounded-lg px-3 py-2 text-sm"
+              value={form.role}
+              onChange={(e) =>
+                setForm({ ...form, role: e.target.value })
+              }
+              className="w-full border rounded-lg px-3 py-2 text-sm rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
             >
               <option value="student">Student</option>
               <option value="teacher">Teacher</option>
             </select>
           </div>
 
-          {error && <p className="text-sm text-red-600">{error}</p>}
-
+          {/* Submit */}
           <button
             type="submit"
-            disabled={loading}
-            className="w-full bg-emerald-600 text-white py-2 rounded-lg hover:bg-emerald-700 disabled:opacity-50"
+            className="w-full flex items-center justify-center gap-2 bg-emerald-600 text-white rounded-lg py-2 hover:bg-emerald-700"
           >
-            {loading ? "Creating account..." : "Register"}
+            <UserPlus size={18} />
+            Register
           </button>
         </form>
 
-        <div className="mt-4 text-center text-sm">
+        {/* Login */}
+        <p className="text-sm text-center text-gray-500">
           Already have an account?{" "}
-          <Link to="/login" className="text-emerald-600 hover:underline">
+          <Link
+            to="/login"
+            className="text-emerald-600 font-medium hover:underline"
+          >
             Login
           </Link>
-        </div>
+        </p>
       </div>
     </div>
   );

@@ -1,82 +1,69 @@
-import { useEffect, useState, useContext } from "react";
-import {
-  collection,
-  getDocs,
-  addDoc,
-  query,
-  where,
-  serverTimestamp,
-} from "firebase/firestore";
+import { useContext, useEffect, useState } from "react";
 import { CheckCircle, XCircle, Clock, Save } from "lucide-react";
-import { db } from "../../services/firebase";
-import Loader from "../../components/common/Loader";
 import { AuthContext } from "../../context/AuthContext";
+import Loader from "../../components/Loader";
+
+import {
+  checkAttendanceExists,
+  markAttendance,
+} from "../../services/attendanceService";
+
+import {
+  getStudentsByClass,
+  getTeacherAssignments,
+} from "../../services/teacherService";
 
 export default function MarkAttendance() {
   const { user } = useContext(AuthContext);
-
   const today = new Date().toISOString().split("T")[0];
 
-  const [classes, setClasses] = useState([]);
-  const [subjects, setSubjects] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  const [assignments, setAssignments] = useState([]);
   const [students, setStudents] = useState([]);
+  const [attendance, setAttendance] = useState([]);
 
   const [classId, setClassId] = useState("");
   const [subjectId, setSubjectId] = useState("");
 
-  const [attendance, setAttendance] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-
   useEffect(() => {
-    fetchMetaData();
+    loadAssignments();
   }, []);
 
-  const fetchMetaData = async () => {
+  /* ---------------- LOAD TEACHER ASSIGNMENTS ---------------- */
+
+  const loadAssignments = async () => {
     setLoading(true);
-
-    const classSnap = await getDocs(collection(db, "classes"));
-    const subjectSnap = await getDocs(collection(db, "subjects"));
-
-    setClasses(classSnap.docs.map(d => ({ id: d.id, ...d.data() })));
-    setSubjects(subjectSnap.docs.map(d => ({ id: d.id, ...d.data() })));
-
+    const data = await getTeacherAssignments(user.uid);
+    setAssignments(data);
     setLoading(false);
   };
 
+  /* ---------------- LOAD STUDENTS ---------------- */
+
   const loadStudents = async () => {
-    if (!classId) return;
+    if (!classId || !subjectId) return;
 
     setLoading(true);
 
-    // Check if attendance already exists for today
-    const checkQuery = query(
-      collection(db, "attendance"),
-      where("classId", "==", classId),
-      where("subjectId", "==", subjectId),
-      where("date", "==", today)
-    );
+    const exists = await checkAttendanceExists({
+      classId,
+      subjectId,
+      date: today,
+    });
 
-    const existingSnap = await getDocs(checkQuery);
-
-    if (!existingSnap.empty) {
+    if (exists) {
       alert("Attendance already marked for today.");
       setLoading(false);
       return;
     }
 
-    const studentSnap = await getDocs(
-      query(
-        collection(db, "students"),
-        where("classId", "==", classId),
-        where("active", "==", true)
-      )
-    );
-
-    setStudents(studentSnap.docs.map(d => ({ id: d.id, ...d.data() })));
+    const data = await getStudentsByClass(classId);
+    setStudents(data);
 
     setAttendance(
-      studentSnap.docs.map((s) => ({
+      data.map((s) => ({
         studentId: s.id,
         studentName: s.name,
         rollNo: s.rollNo,
@@ -87,6 +74,8 @@ export default function MarkAttendance() {
     setLoading(false);
   };
 
+  /* ---------------- UPDATE STATUS ---------------- */
+
   const updateStatus = (studentId, status) => {
     setAttendance((prev) =>
       prev.map((a) =>
@@ -95,29 +84,29 @@ export default function MarkAttendance() {
     );
   };
 
-  const saveAttendance = async () => {
-    if (!classId || !subjectId || attendance.length === 0) return;
+  /* ---------------- SAVE ATTENDANCE ---------------- */
+
+  const handleSave = async () => {
+    if (!attendance.length) return;
 
     setSaving(true);
 
-    for (const record of attendance) {
-      await addDoc(collection(db, "attendance"), {
-        ...record,
-        classId,
-        subjectId,
-        teacherId: user.uid,
-        date: today,
-        createdAt: serverTimestamp(),
-      });
-    }
+    await markAttendance({
+      records: attendance,
+      classId,
+      subjectId,
+      teacherId: user.uid,
+      date: today,
+    });
 
     setSaving(false);
     alert("Attendance marked successfully!");
     setAttendance([]);
+    setStudents([]);
   };
 
   if (loading) {
-    return <Loader text="Loading attendance form..." />;
+    return <Loader text="Loading attendance..." />;
   }
 
   return (
@@ -126,7 +115,7 @@ export default function MarkAttendance() {
         Mark Attendance
       </h1>
 
-      {/* Filters */}
+      {/* FILTERS */}
       <div className="bg-white p-4 rounded-xl shadow grid grid-cols-1 md:grid-cols-3 gap-4">
         <select
           value={classId}
@@ -134,9 +123,9 @@ export default function MarkAttendance() {
           className="border rounded-lg px-3 py-2 text-sm"
         >
           <option value="">Select Class</option>
-          {classes.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
+          {assignments.map((a) => (
+            <option key={a.id} value={a.classId}>
+              {a.className}
             </option>
           ))}
         </select>
@@ -147,11 +136,11 @@ export default function MarkAttendance() {
           className="border rounded-lg px-3 py-2 text-sm"
         >
           <option value="">Select Subject</option>
-          {subjects
-            .filter(s => !classId || s.classId === classId)
-            .map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
+          {assignments
+            .filter((a) => a.classId === classId)
+            .map((a) => (
+              <option key={a.id} value={a.subjectId}>
+                {a.subjectName}
               </option>
             ))}
         </select>
@@ -164,7 +153,7 @@ export default function MarkAttendance() {
         </button>
       </div>
 
-      {/* Attendance Table */}
+      {/* ATTENDANCE TABLE */}
       {attendance.length > 0 && (
         <div className="bg-white rounded-xl shadow overflow-x-auto">
           <table className="min-w-full text-sm">
@@ -175,6 +164,7 @@ export default function MarkAttendance() {
                 <th className="px-4 py-3 text-center">Status</th>
               </tr>
             </thead>
+
             <tbody>
               {attendance.map((a) => (
                 <tr key={a.studentId} className="border-t hover:bg-gray-50">
@@ -182,38 +172,35 @@ export default function MarkAttendance() {
                   <td className="px-4 py-3">{a.studentName}</td>
                   <td className="px-4 py-3 text-center">
                     <div className="flex justify-center gap-2">
-                      <button
-                        onClick={() => updateStatus(a.studentId, "present")}
-                        className={`p-2 rounded-lg ${
-                          a.status === "present"
-                            ? "bg-emerald-600 text-white"
-                            : "text-emerald-600 hover:bg-emerald-50"
-                        }`}
+                      <StatusButton
+                        active={a.status === "present"}
+                        color="emerald"
+                        onClick={() =>
+                          updateStatus(a.studentId, "present")
+                        }
                       >
                         <CheckCircle size={16} />
-                      </button>
+                      </StatusButton>
 
-                      <button
-                        onClick={() => updateStatus(a.studentId, "absent")}
-                        className={`p-2 rounded-lg ${
-                          a.status === "absent"
-                            ? "bg-red-600 text-white"
-                            : "text-red-600 hover:bg-red-50"
-                        }`}
+                      <StatusButton
+                        active={a.status === "absent"}
+                        color="red"
+                        onClick={() =>
+                          updateStatus(a.studentId, "absent")
+                        }
                       >
                         <XCircle size={16} />
-                      </button>
+                      </StatusButton>
 
-                      <button
-                        onClick={() => updateStatus(a.studentId, "late")}
-                        className={`p-2 rounded-lg ${
-                          a.status === "late"
-                            ? "bg-yellow-500 text-white"
-                            : "text-yellow-600 hover:bg-yellow-50"
-                        }`}
+                      <StatusButton
+                        active={a.status === "late"}
+                        color="yellow"
+                        onClick={() =>
+                          updateStatus(a.studentId, "late")
+                        }
                       >
                         <Clock size={16} />
-                      </button>
+                      </StatusButton>
                     </div>
                   </td>
                 </tr>
@@ -223,10 +210,10 @@ export default function MarkAttendance() {
         </div>
       )}
 
-      {/* Save Button */}
+      {/* SAVE */}
       {attendance.length > 0 && (
         <button
-          onClick={saveAttendance}
+          onClick={handleSave}
           disabled={saving}
           className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 disabled:opacity-50"
         >
@@ -235,5 +222,28 @@ export default function MarkAttendance() {
         </button>
       )}
     </div>
+  );
+}
+
+/* ---------------- STATUS BUTTON ---------------- */
+
+function StatusButton({ active, color, onClick, children }) {
+  const colors = {
+    emerald: "text-emerald-600 hover:bg-emerald-50",
+    red: "text-red-600 hover:bg-red-50",
+    yellow: "text-yellow-600 hover:bg-yellow-50",
+  };
+
+  return (
+    <button
+      onClick={onClick}
+      className={`p-2 rounded-lg ${
+        active
+          ? `bg-${color}-600 text-white`
+          : colors[color]
+      }`}
+    >
+      {children}
+    </button>
   );
 }

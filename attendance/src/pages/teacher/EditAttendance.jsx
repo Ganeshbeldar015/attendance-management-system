@@ -9,7 +9,7 @@ import {
 } from "firebase/firestore";
 import { CheckCircle, XCircle, Clock, Save } from "lucide-react";
 import { db } from "../../services/firebase";
-import Loader from "../../components/common/Loader";
+import Loader from "../../components/Loader"
 
 export default function EditAttendance() {
   const today = new Date().toISOString().split("T")[0];

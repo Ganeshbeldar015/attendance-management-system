@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import { collection, getDocs } from "firebase/firestore";
 import { db } from "../../services/firebase";
-import Loader from "../../components/common/Loader";
+import Loader from "../../components/Loader";
 import AttendanceChart from "../../components/charts/AttendanceChart";
 
 export default function AdminDashboard() {
