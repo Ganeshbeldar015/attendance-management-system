@@ -1,84 +1,48 @@
 import { useEffect, useState } from "react";
+import { UserPlus, Trash2, Ban, CheckCircle } from "lucide-react";
 import {
-  collection,
-  getDocs,
-  addDoc,
-  deleteDoc,
-  doc,
-  serverTimestamp,
-} from "firebase/firestore";
-import { Plus, Trash2, Eye } from "lucide-react";
-import { db } from "../../services/firebase";
+  getStudents,
+  addStudent,
+  deleteStudent,
+} from "../../services/adminService";
 import Loader from "../../components/common/Loader";
 import ConfirmDialog from "../../components/common/ConfirmDialog";
-import StudentTable from "../../components/tables/StudentTable";
 
 export default function ManageStudents() {
   const [students, setStudents] = useState([]);
-  const [classes, setClasses] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [deleteItem, setDeleteItem] = useState(null);
+  const [showConfirm, setShowConfirm] = useState(false);
+  const [selectedId, setSelectedId] = useState(null);
 
-  // form state
-  const [name, setName] = useState("");
-  const [rollNo, setRollNo] = useState("");
-  const [email, setEmail] = useState("");
-  const [classId, setClassId] = useState("");
+  const [form, setForm] = useState({
+    name: "",
+    email: "",
+    rollNo: "",
+    classId: "",
+  });
 
   useEffect(() => {
-    fetchAllData();
+    fetchStudents();
   }, []);
 
-  const fetchAllData = async () => {
+  const fetchStudents = async () => {
     setLoading(true);
-
-    const studentSnap = await getDocs(collection(db, "students"));
-    const classSnap = await getDocs(collection(db, "classes"));
-
-    setStudents(
-      studentSnap.docs.map((d) => ({
-        id: d.id,
-        ...d.data(),
-      }))
-    );
-
-    setClasses(
-      classSnap.docs.map((d) => ({
-        id: d.id,
-        ...d.data(),
-      }))
-    );
-
+    const data = await getStudents();
+    setStudents(data);
     setLoading(false);
   };
 
-  // Add student
   const handleAddStudent = async (e) => {
     e.preventDefault();
-    if (!name || !rollNo || !email || !classId) return;
-
-    await addDoc(collection(db, "students"), {
-      name,
-      rollNo,
-      email,
-      classId,
-      active: true,
-      createdAt: serverTimestamp(),
-    });
-
-    setName("");
-    setRollNo("");
-    setEmail("");
-    setClassId("");
-    fetchAllData();
+    await addStudent(form);
+    setForm({ name: "", email: "", rollNo: "", classId: "" });
+    fetchStudents();
   };
 
-  // Delete student
-  const handleDeleteStudent = async () => {
-    if (!deleteItem) return;
-    await deleteDoc(doc(db, "students", deleteItem.id));
-    setDeleteItem(null);
-    fetchAllData();
+  const handleDelete = async () => {
+    await deleteStudent(selectedId);
+    setShowConfirm(false);
+    fetchStudents();
   };
 
   if (loading) {
@@ -86,81 +50,118 @@ export default function ManageStudents() {
   }
 
   return (
-    <div className="max-w-6xl mx-auto space-y-6">
+    <div className="space-y-6 max-w-7xl mx-auto">
       <h1 className="text-xl font-semibold text-gray-800">
         Manage Students
       </h1>
 
-      {/* Add Student Form */}
+      {/* ADD STUDENT */}
       <form
         onSubmit={handleAddStudent}
         className="bg-white p-4 rounded-xl shadow grid grid-cols-1 md:grid-cols-5 gap-4"
       >
         <input
-          type="text"
-          placeholder="Student Name"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          className="border rounded-lg px-3 py-2 text-sm"
+          required
+          placeholder="Full Name"
+          value={form.name}
+          onChange={(e) => setForm({ ...form, name: e.target.value })}
+          className="border px-3 py-2 rounded-lg text-sm"
         />
-
         <input
-          type="text"
-          placeholder="Roll No"
-          value={rollNo}
-          onChange={(e) => setRollNo(e.target.value)}
-          className="border rounded-lg px-3 py-2 text-sm"
-        />
-
-        <input
+          required
           type="email"
           placeholder="Email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          className="border rounded-lg px-3 py-2 text-sm"
+          value={form.email}
+          onChange={(e) => setForm({ ...form, email: e.target.value })}
+          className="border px-3 py-2 rounded-lg text-sm"
         />
-
-        <select
-          value={classId}
-          onChange={(e) => setClassId(e.target.value)}
-          className="border rounded-lg px-3 py-2 text-sm"
-        >
-          <option value="">Select Class</option>
-          {classes.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-
+        <input
+          required
+          placeholder="Roll No"
+          value={form.rollNo}
+          onChange={(e) => setForm({ ...form, rollNo: e.target.value })}
+          className="border px-3 py-2 rounded-lg text-sm"
+        />
+        <input
+          required
+          placeholder="Class ID"
+          value={form.classId}
+          onChange={(e) => setForm({ ...form, classId: e.target.value })}
+          className="border px-3 py-2 rounded-lg text-sm"
+        />
         <button
           type="submit"
           className="flex items-center justify-center gap-2 bg-emerald-600 text-white rounded-lg px-4 py-2 hover:bg-emerald-700"
         >
-          <Plus size={18} />
+          <UserPlus size={18} />
           Add
         </button>
       </form>
 
-      {/* Student Table */}
-      <StudentTable
-        students={students.map((s) => ({
-          ...s,
-          className:
-            classes.find((c) => c.id === s.classId)?.name || "-",
-        }))}
-        onDelete={(s) => setDeleteItem(s)}
-        onView={(s) => console.log("View student", s)}
-      />
+      {/* STUDENT TABLE */}
+      <div className="bg-white rounded-xl shadow overflow-x-auto">
+        <table className="min-w-full text-sm">
+          <thead className="bg-gray-100 text-gray-700">
+            <tr>
+              <th className="px-4 py-3 text-left">Roll No</th>
+              <th className="px-4 py-3 text-left">Name</th>
+              <th className="px-4 py-3 text-left">Email</th>
+              <th className="px-4 py-3 text-left">Class</th>
+              <th className="px-4 py-3 text-center">Status</th>
+              <th className="px-4 py-3 text-center">Action</th>
+            </tr>
+          </thead>
 
-      {/* Confirm Delete */}
+          <tbody>
+            {students.length === 0 ? (
+              <tr>
+                <td colSpan="6" className="px-4 py-6 text-center text-gray-500">
+                  No students found
+                </td>
+              </tr>
+            ) : (
+              students.map((s) => (
+                <tr key={s.id} className="border-t hover:bg-gray-50">
+                  <td className="px-4 py-3">{s.rollNo}</td>
+                  <td className="px-4 py-3 font-medium">{s.name}</td>
+                  <td className="px-4 py-3">{s.email}</td>
+                  <td className="px-4 py-3">{s.classId}</td>
+                  <td className="px-4 py-3 text-center">
+                    <span
+                      className={`px-2 py-1 rounded-full text-xs font-medium ${
+                        s.active
+                          ? "bg-emerald-100 text-emerald-700"
+                          : "bg-red-100 text-red-700"
+                      }`}
+                    >
+                      {s.active ? "Active" : "Blocked"}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 text-center">
+                    <button
+                      onClick={() => {
+                        setSelectedId(s.id);
+                        setShowConfirm(true);
+                      }}
+                      className="text-red-600 hover:bg-red-50 p-2 rounded-lg"
+                    >
+                      <Trash2 size={18} />
+                    </button>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* CONFIRM DELETE */}
       <ConfirmDialog
-        open={!!deleteItem}
+        open={showConfirm}
         title="Delete Student"
         message="Are you sure you want to delete this student?"
-        confirmText="Delete"
-        onConfirm={handleDeleteStudent}
-        onCancel={() => setDeleteItem(null)}
+        onCancel={() => setShowConfirm(false)}
+        onConfirm={handleDelete}
       />
     </div>
   );
